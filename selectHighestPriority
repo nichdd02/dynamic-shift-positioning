@@ -1,0 +1,108 @@
+from floorplan import Floorplan
+from debugLogger import log
+from selectionSort import selectionSort
+import random
+
+class AutoAssigner():
+    UNSORTED_LIST = list()
+    SORTED_PRIORITY = list()
+
+    # Mapping for priority list indexes
+    PRIORITY_VALUE = 0
+    SUB_STATION = 1
+    STATION = 2
+
+    def __init__(self, floorplan: Floorplan):
+        self.floorplan = floorplan
+        self.priority_offset = 0
+    def buildPriorityList(self) -> bool:
+        unsorted_list = list()
+        for name, station in self.floorplan.POSITIONS.items():
+            for sub_station in station:
+                unsorted_list.append([0, sub_station, name])
+        AutoAssigner.UNSORTED_LIST = unsorted_list
+        return True
+    
+    def sortPriorityList(self) -> bool:
+        selectionSort(AutoAssigner.UNSORTED_LIST)
+        AutoAssigner.SORTED_PRIORITY = AutoAssigner.UNSORTED_LIST
+        return True
+
+    def setPriority(self, sub_station:str, priority_value:int):
+        if not AutoAssigner.UNSORTED_LIST: 
+            log("You must call the buildPriorityList method before using this method.")
+            return False
+        for priority_group in AutoAssigner.UNSORTED_LIST:
+            if priority_group[AutoAssigner.SUB_STATION] == sub_station:
+                priority_group[AutoAssigner.PRIORITY_VALUE] = priority_value
+                return True
+        log(f"Sub-station {sub_station} is not valid.")
+    
+    # make a function to gets the position of the highest priority sub_station and checks if it is unstaffed,
+    # gets the list of employees from the floorplan, creates a sublist of employees with the
+    # position skill, find the employee with the highest proficiency in that position and
+    # assigns them to the position. The function should incriment the priority offset GV
+    def autoAssign(self):
+        number_of_employees = len(AutoAssigner.SORTED_PRIORITY)
+        for i in range(1,number_of_employees):
+            highest_station = AutoAssigner.SORTED_PRIORITY[number_of_employees-i][1]
+            highest_substation = AutoAssigner.SORTED_PRIORITY[number_of_employees-i][2]
+            highest_proficiency = 0
+            select_employee = 0
+            for j in enumerate(self.floorplan.employee_list):
+                if highest_station in (self.floorplan.employee_list[i].skill_prof.keys()):
+                    if self.floorplan.employee_list[i].skill_prof[highest_station] > highest_proficiency:
+                        highest_proficiency = self.floorplan.employee_list[i].skill_prof[highest_station]
+                        select_employee = i
+            self.floorplan.assignEmployee(self.floorplan.employee_list[i],highest_station)
+
+from employee import Employee
+import string
+
+TEST_SIZE = 10
+ID_LENGTH = 6
+
+def generateEmployeeID():
+    characters = string.ascii_letters + string.digits # create a list of letters and digits
+    return ''.join(random.choices(characters, k=ID_LENGTH))
+
+def testEmployees(testFloorplan: Floorplan, autoassigner: AutoAssigner):
+    employees = list()
+    positions = Floorplan.checkAllStaffing()
+    autoassigner.buildPriorityList()
+    sub_stations = autoassigner.UNSORTED_LIST
+    for sub_station in sub_stations:
+        autoassigner.setPriority(sub_station=sub_station[1], priority_value=2)
+    # create test employees
+
+    for pos in positions:
+        print(f"-----{pos}-----")
+        if len(employees) > 12:
+            log(f"Test size too large: more employees than positions in store.")
+            return 0
+        for i in range(len(positions[pos]["unstaffed"])):
+            employees.append(Employee(name=generateEmployeeID(), age=random.randint(16, 80)))
+            employees[i].setSkillProficiency(skill=pos, prof=random.randint(1, 4))
+    testFloorplan.employee_list = employees
+    autoassigner.sortPriorityList()
+    print(autoassigner.SORTED_PRIORITY)
+    # assign employees to positions based on their skill
+    for employee in testFloorplan.employee_list:
+        employee_skills = employee.getSkillProficiency()
+        positions = testFloorplan.checkAllStaffing()
+        for pos in positions:
+            if pos in employee_skills.keys():
+                if positions[pos]["unstaffed"]:
+                    testFloorplan.assignEmployee(employee, pos)
+                    testFloorplan.addEmployee(employee=employee)
+    autoassigner.autoAssign()
+
+
+
+
+    
+    
+if __name__ == "__main__":
+    testFloorplan = Floorplan
+    assigner = AutoAssigner(testFloorplan)
+    testEmployees(testFloorplan, assigner)
